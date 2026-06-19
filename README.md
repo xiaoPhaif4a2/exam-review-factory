@@ -1,0 +1,84 @@
+# Exam Review Factory
+
+`exam-review-factory` is a Codex skill for turning course materials into exam review deliverables:
+
+- review outlines
+- written self-check questions
+- OCR and image notes
+- optional mock papers and answer keys
+- printable PDF exports
+
+The intended workflow is operator-led. One person runs Codex with this skill, classmates send source materials, and the operator returns Markdown/PDF documents. Classmates do not need Codex.
+
+## Install
+
+Clone the repository, then copy the skill folder into your Codex skills directory:
+
+```powershell
+Copy-Item -Recurse .\exam-review-factory "$env:USERPROFILE\.codex\skills\exam-review-factory"
+```
+
+Install Python dependencies in the environment you will use for extraction and PDF export:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Python 3.10-3.13 is recommended for the OCR dependencies. If you are using the Codex desktop bundled Python, use that Python executable for the commands below.
+
+## Use The Skill
+
+In Codex, invoke:
+
+```text
+Use $exam-review-factory to turn these course materials into a review outline, self-check questions, and OCR/image notes.
+```
+
+Provide:
+
+- course name
+- major
+- exam date
+- source files
+- exam scope if known
+- desired output: outline, self-check questions, mock paper, or all
+
+## Extract Materials
+
+```powershell
+python .\exam-review-factory\scripts\extract_materials.py --input .\input_materials --out .\outputs\course-materials
+```
+
+This writes:
+
+- `materials.md`
+- `manifest.json`
+- extracted or rendered images under `images/`
+
+## OCR Images
+
+```powershell
+python .\exam-review-factory\scripts\ocr_images.py --image-dir .\outputs\course-materials\images --out .\outputs\course-materials\image-notes.md
+```
+
+Low-confidence or suspicious OCR should be verified before it is used in an answer key.
+
+## Render PDF
+
+```powershell
+python .\exam-review-factory\scripts\render_pdf.py --input .\outputs\course-materials\review-outline.md --output .\outputs\course-materials\review-outline.pdf
+```
+
+Markdown remains the editable master copy.
+
+## Public Repository Safety
+
+Do not commit:
+
+- real course materials from classmates
+- generated outputs
+- OCR intermediate images
+- API keys or `.env` files
+- personal information
+
+Use the repository for the skill, scripts, and templates only.

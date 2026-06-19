@@ -1,0 +1,7 @@
+interface:
+  display_name: "Exam Review Factory"
+  short_description: "Make OCR-backed review outlines."
+  default_prompt: "Use $exam-review-factory to turn course files into a review outline, self-check questions, and OCR/image notes."
+
+policy:
+  allow_implicit_invocation: true
