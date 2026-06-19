@@ -5,6 +5,7 @@
 - review outlines
 - written self-check questions
 - OCR and image notes
+- source-confidence reports for no-material starts
 - optional mock papers and answer keys
 - printable PDF exports
 
@@ -42,6 +43,26 @@ Provide:
 - source files
 - exam scope if known
 - desired output: outline, self-check questions, mock paper, or all
+
+## No-Material Bootstrap Mode
+
+When no files are available, provide at least:
+
+- course name
+- textbook name
+- chapter range
+
+The skill will generate `review-outline.md`, `self-check-questions.md`, and `source-confidence.md`. It will not generate a mock paper by default because the source confidence is lower than real course materials.
+
+Example:
+
+```text
+Use $exam-review-factory in no-material mode.
+Course: Aesthetics
+Textbook: my assigned aesthetics textbook
+Chapters: aesthetic experience, beauty and sublimity
+Output: review outline and self-check questions
+```
 
 ## Extract Materials
 

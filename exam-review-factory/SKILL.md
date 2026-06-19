@@ -1,6 +1,6 @@
 ---
 name: exam-review-factory
-description: Produce exam-review outlines, self-check Socratic questions, OCR/image notes, mock papers, and answer keys from course materials. Use for final-exam revision workflows involving PDF, DOCX, PPTX, screenshots, scanned pages, formula images, diagrams, or mixed humanities/engineering course files.
+description: Produce exam-review outlines, self-check Socratic questions, OCR/image notes, source-confidence reports, mock papers, and answer keys from course materials or no-material course anchors. Use for final-exam revision workflows involving PDF, DOCX, PPTX, screenshots, scanned pages, formula images, diagrams, textbook chapter ranges, bootstrap/no-material review starts, or mixed humanities/engineering course files.
 ---
 
 # Exam Review Factory
@@ -14,7 +14,16 @@ Default deliverables:
 - `review-outline.md`: structured course outline with high-frequency points.
 - `self-check-questions.md`: written Socratic self-check questions.
 - `image-notes.md`: OCR text, visual interpretation notes, and uncertainty flags.
+- `source-confidence.md`: required in no-material mode to show source weights and calibration gaps.
 - Optional: `mock-paper-01.md` and `answer-key-01.md`.
+
+## Workflow Decision
+
+Choose one mode before generating outputs:
+
+- Use material mode when the user provides course files, screenshots, scanned pages, or OCR targets.
+- Use bootstrap/no-material mode when the user has no files but provides course, textbook, and chapter range.
+- Refuse to treat "course name only" as normal bootstrap input. Ask for textbook and chapters, or produce only a low-confidence "materials to collect" checklist.
 
 ## Intake
 
@@ -22,6 +31,7 @@ Before processing, collect or infer:
 
 - Course name, major, exam date, exam scope, target difficulty, and preferred output language.
 - Source files: PDF, DOCX, PPTX, PNG, JPG, JPEG, TIFF, or BMP.
+- Bootstrap anchors when no files exist: course name, textbook name, and chapter range. Exam type, grade level, major, and teacher emphasis are optional weighting hints.
 - Whether the user needs a concise outline, an intensive outline, a mock paper, or all outputs.
 
 If the user provides incomplete requirements, ask only for missing high-impact details. Default to a concise outline plus self-check questions when time is short.
@@ -53,6 +63,32 @@ python exam-review-factory/scripts/ocr_images.py --image-dir outputs/<course>/ma
 4. Record visual explanations, suspicious OCR, and unresolved uncertainty in `image-notes.md`.
 
 Codex can read important images in context, but this skill must not assume a hidden batch `codex_ocr()` API. Bulk OCR should be handled by script; Codex vision should be used selectively for meaning.
+
+## Bootstrap / No-Material Mode
+
+Use bootstrap mode only when no course files are available and the user provides at least:
+
+- Course name.
+- Textbook name.
+- Chapter range.
+
+Read `references/bootstrap-mode.md` before generating bootstrap outputs. Network search may be used only as a low-weight supplement; textbook chapters are the primary scope boundary.
+
+Default bootstrap outputs:
+
+- `review-outline.md`
+- `self-check-questions.md`
+- `source-confidence.md` using `assets/source-confidence-template.md`
+
+Do not generate `mock-paper-01.md` or `answer-key-01.md` in bootstrap mode unless the user explicitly asks. If a mock paper is requested in bootstrap mode, add this line at the top of the file:
+
+Use the exact Chinese bootstrap warning defined in `references/bootstrap-mode.md`.
+
+Every bootstrap outline item must include:
+
+- Confidence: use the Chinese confidence labels defined in `references/bootstrap-mode.md`.
+- Basis: textbook chapter anchor, general disciplinary core, public-source supplement, or user hint.
+- Calibration note: whether classroom notes, syllabus, teacher emphasis, or real materials are still needed.
 
 ## Outline Generation
 

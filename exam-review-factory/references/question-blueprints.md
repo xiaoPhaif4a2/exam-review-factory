@@ -1,6 +1,6 @@
 # Question Blueprints
 
-Use these patterns when generating optional mock papers or answer keys. Keep every question anchored to the provided course material.
+Use these patterns when generating optional mock papers or answer keys. Keep every question anchored to provided course material, or clearly label it as bootstrap/no-material content.
 
 ## Humanities Courses
 
@@ -9,7 +9,7 @@ Typical fields: Chinese language and literature, ancient Chinese, aesthetics, li
 ### 名词解释
 
 - Target: test accurate definition and boundary.
-- Include: concept, period/person/school if relevant, core meaning, one sentence on exam value.
+- Include: concept, period/person/school if relevant, core meaning, and one sentence on exam value.
 - Answer key: 3-5 scoring points.
 
 ### 简答题
@@ -57,6 +57,20 @@ Typical fields: optoelectronic information engineering, optics, circuits, signal
 - Target: interpret diagrams, optical paths, device structures, and signal flow.
 - Require identifying components, direction, principle, and likely measurement result.
 - Answer key: component roles, physical process, possible failure or error source.
+
+## Bootstrap / No-Material Mock Paper Constraints
+
+Generate a mock paper in bootstrap mode only if the user explicitly requests it.
+
+Add this warning at the top:
+
+`无资料模式生成，不能视为押题或真实考试重点。`
+
+For each question include:
+
+- Confidence label: `高置信度`, `中置信度`, or `低置信度`.
+- Basis: textbook chapter, general disciplinary core, public-source supplement, or user hint.
+- Verification need: what classroom material should confirm before the user trusts the item.
 
 ## Socratic Self-Check Patterns
 
