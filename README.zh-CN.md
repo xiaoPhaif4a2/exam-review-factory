@@ -1,6 +1,6 @@
 # 考试复习资料工厂
 
-[English README](README.md) · [About / 关于](ABOUT.md)
+[默认双语 README](README.md)
 
 `exam-review-factory` 是一个 Codex skill，用来把课程资料整理成可打印、可继续编辑的期末复习文档。
 
