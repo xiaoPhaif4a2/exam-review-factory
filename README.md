@@ -1,5 +1,7 @@
 # Exam Review Factory
 
+[简体中文 README](README.zh-CN.md) · [About / 关于](ABOUT.md)
+
 `exam-review-factory` is a Codex skill for turning course materials into exam review deliverables:
 
 - review outlines
