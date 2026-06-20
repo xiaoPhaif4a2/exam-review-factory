@@ -58,9 +58,11 @@ Use a mixed approach:
 python exam-review-factory/scripts/ocr_images.py --image-dir outputs/<course>/materials/images --out outputs/<course>/image-notes.md
 ```
 
-2. Treat low-confidence or suspicious OCR as uncertain. Do not use uncertain OCR as the only basis for an answer key.
-3. Use Codex visual understanding for key formula images, optical-path diagrams, structure diagrams, and OCR-low-confidence pages.
-4. Record visual explanations, suspicious OCR, and unresolved uncertainty in `image-notes.md`.
+2. OCR is resumable by default. The script writes per-page cache files, refreshes `image-notes.md` after each page, and writes a manifest under the OCR cache directory. Use `--start-index`, `--end-index`, or `--limit` for long scanned books.
+3. `--workers auto` is the default. It benchmarks conservative worker counts and falls back to one worker when parallel OCR is not faster or fails. Use `--workers 1` when deterministic single-worker behavior matters.
+4. Treat low-confidence or suspicious OCR as uncertain. Do not use uncertain OCR as the only basis for an answer key.
+5. Use Codex visual understanding for key formula images, optical-path diagrams, structure diagrams, and OCR-low-confidence pages.
+6. Record visual explanations, suspicious OCR, and unresolved uncertainty in `image-notes.md`.
 
 Codex can read important images in context, but this skill must not assume a hidden batch `codex_ocr()` API. Bulk OCR should be handled by script; Codex vision should be used selectively for meaning.
 

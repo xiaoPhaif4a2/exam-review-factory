@@ -82,7 +82,22 @@ This writes:
 python .\exam-review-factory\scripts\ocr_images.py --image-dir .\outputs\course-materials\images --out .\outputs\course-materials\image-notes.md
 ```
 
-Low-confidence or suspicious OCR should be verified before it is used in an answer key.
+The OCR command is resumable. It writes page-level cache files beside the output, updates the combined Markdown after each page, and writes a manifest with progress and timing information.
+
+Useful options:
+
+```powershell
+# Process a small batch by sorted image index.
+python .\exam-review-factory\scripts\ocr_images.py --image-dir .\outputs\course-materials\images --out .\outputs\course-materials\image-notes.md --start-index 1 --end-index 10
+
+# Force deterministic single-worker OCR.
+python .\exam-review-factory\scripts\ocr_images.py --image-dir .\outputs\course-materials\images --out .\outputs\course-materials\image-notes.md --workers 1
+
+# Rerun OCR instead of resuming from cache.
+python .\exam-review-factory\scripts\ocr_images.py --image-dir .\outputs\course-materials\images --out .\outputs\course-materials\image-notes.md --no-resume
+```
+
+`--workers auto` is the default. It samples a few pages, compares conservative worker counts, and falls back to one worker if parallel OCR is not faster or fails. Low-confidence or suspicious OCR should be verified before it is used in an answer key.
 
 ## Render PDF
 
