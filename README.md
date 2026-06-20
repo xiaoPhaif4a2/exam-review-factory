@@ -1,4 +1,4 @@
-# Exam Review Factory / 考试复习资料工厂
+# Exam Review Factory / 期末考复习提纲制作
 
 <p>
   <a href="#english"><img alt="English" src="https://img.shields.io/badge/README-English-blue"></a>
