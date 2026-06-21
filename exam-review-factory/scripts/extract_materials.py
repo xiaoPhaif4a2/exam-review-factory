@@ -16,6 +16,16 @@ from typing import Iterable
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 SUPPORTED_EXTENSIONS = IMAGE_EXTENSIONS | {".pdf", ".docx", ".pptx", ".txt", ".md"}
+SCANNED_TEXT_CHAR_THRESHOLD = 20
+
+
+@dataclass
+class PageDiagnostic:
+    page_number: int
+    text_char_count: int
+    has_embedded_text: bool
+    suspected_scan: bool
+    image: str
 
 
 @dataclass
@@ -25,6 +35,8 @@ class ExtractedItem:
     text: str = ""
     images: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    pages: list[PageDiagnostic] = field(default_factory=list)
+    stats: dict[str, float | int | bool] = field(default_factory=dict)
 
 
 def safe_stem(path: Path) -> str:
@@ -77,12 +89,39 @@ def extract_pdf(path: Path, images_dir: Path) -> ExtractedItem:
         for page_index, page in enumerate(doc, start=1):
             item.text += f"\n\n## {path.name} - page {page_index}\n\n"
             page_text = page.get_text("text").strip()
+            text_char_count = len(re.sub(r"\s+", "", page_text))
+            has_embedded_text = text_char_count > 0
+            suspected_scan = text_char_count < SCANNED_TEXT_CHAR_THRESHOLD
             item.text += page_text if page_text else "[No embedded text detected on this page.]"
 
             pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
             image_path = images_dir / f"{safe_stem(path)}-page-{page_index:03d}.png"
             pix.save(image_path)
             item.images.append(image_path.as_posix())
+            item.pages.append(
+                PageDiagnostic(
+                    page_number=page_index,
+                    text_char_count=text_char_count,
+                    has_embedded_text=has_embedded_text,
+                    suspected_scan=suspected_scan,
+                    image=image_path.as_posix(),
+                )
+            )
+        page_count = len(item.pages)
+        text_layer_pages = sum(1 for page in item.pages if page.has_embedded_text)
+        suspected_scan_pages = sum(1 for page in item.pages if page.suspected_scan)
+        item.stats = {
+            "page_count": page_count,
+            "text_layer_pages": text_layer_pages,
+            "suspected_scan_pages": suspected_scan_pages,
+            "text_layer_coverage": round(text_layer_pages / page_count, 4) if page_count else 0.0,
+            "suspected_scan_ratio": round(suspected_scan_pages / page_count, 4) if page_count else 0.0,
+            "ocr_recommended": bool(page_count and suspected_scan_pages / page_count >= 0.20),
+        }
+        if item.stats["ocr_recommended"]:
+            item.warnings.append(
+                "Many pages have little or no embedded text. Run OCR before generating final review outputs."
+            )
     finally:
         doc.close()
     return item
@@ -160,6 +199,23 @@ def extract_image(path: Path, images_dir: Path) -> ExtractedItem:
         kind="image",
         text="[Image copied for OCR and visual inspection.]",
         images=[copied],
+        pages=[
+            PageDiagnostic(
+                page_number=1,
+                text_char_count=0,
+                has_embedded_text=False,
+                suspected_scan=True,
+                image=copied,
+            )
+        ],
+        stats={
+            "page_count": 1,
+            "text_layer_pages": 0,
+            "suspected_scan_pages": 1,
+            "text_layer_coverage": 0.0,
+            "suspected_scan_ratio": 1.0,
+            "ocr_recommended": True,
+        },
     )
 
 
@@ -223,6 +279,17 @@ def main() -> int:
                 "kind": item.kind,
                 "images": item.images,
                 "warnings": item.warnings,
+                "stats": item.stats,
+                "pages": [
+                    {
+                        "page_number": page.page_number,
+                        "text_char_count": page.text_char_count,
+                        "has_embedded_text": page.has_embedded_text,
+                        "suspected_scan": page.suspected_scan,
+                        "image": page.image,
+                    }
+                    for page in item.pages
+                ],
             }
             for item in items
         ],
