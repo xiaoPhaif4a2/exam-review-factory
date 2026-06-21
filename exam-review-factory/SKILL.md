@@ -12,9 +12,11 @@ Use this skill when the user is an operator who receives classmates' course file
 Default deliverables:
 
 - `review-outline.md`: structured course outline with high-frequency points.
+- `review-outline.pdf`: printable version of the review outline.
 - `self-check-questions.md`: written Socratic self-check questions.
+- `self-check-questions.pdf`: printable version when self-check questions are generated.
 - `image-notes.md`: OCR text, visual interpretation notes, and uncertainty flags.
-- `source-confidence.md`: required in no-material mode to show source weights and calibration gaps.
+- `source-confidence.md` or `ocr-confidence.md`: required when OCR, scanned pages, or no-material mode affect reliability.
 - Optional: `mock-paper-01.md` and `answer-key-01.md`.
 
 ## Workflow Decision
@@ -38,31 +40,114 @@ If the user provides incomplete requirements, ask only for missing high-impact d
 
 ## Material Extraction
 
+For PDFs, especially textbooks, inspect the text layer before rendering pages or running OCR:
+
+```bash
+python exam-review-factory/scripts/inspect_pdf_text_layer.py --input <pdf_or_dir> --out outputs/<course>/pdf-text-diagnostics.json
+```
+
+If the diagnostics report high text-layer coverage, continue with normal extraction. If the PDF is mostly scanned or image-only, prefer the searchable PDF cache workflow before RapidOCR.
+
 Use `scripts/extract_materials.py` when files are available on disk:
 
 ```bash
 python exam-review-factory/scripts/extract_materials.py --input <file_or_dir> --out outputs/<course>/materials
 ```
 
-The script writes `materials.md`, `manifest.json`, and extracted/rendered images. Use the extracted Markdown as the main source, then inspect images when the material depends on diagrams, formulas, scanned pages, or slide screenshots.
+The script writes `materials.md`, `manifest.json`, and extracted/rendered images. The manifest includes page-level diagnostics for PDFs: text character count, suspected scanned pages, page image path, text-layer coverage, and OCR recommendation. Use `materials.enriched.md` as the main source when it exists; otherwise use `materials.md`.
+
+For text-layer PDFs, `materials.md` is usually enough. For scanned or mixed PDFs, run the OCR workflow before generating review outputs.
 
 For PPTX whole-slide layout or visual-heavy pages, prefer asking the user to export the PPTX as PDF or slide images. Direct PPTX extraction can read text boxes, tables, and embedded images, but not always visual layout.
 
-## OCR And Image Understanding
+## Searchable PDF Cache
 
-Use a mixed approach:
+For mostly scanned PDFs, prefer creating a reusable searchable PDF before generating review outputs. This is a long-term cache layer: the first OCR pass may be slow, but later runs can read the generated text layer directly and avoid repeating OCR.
 
-1. Run bulk OCR with `scripts/ocr_images.py`:
+1. Check OCRmyPDF tooling:
 
 ```bash
-python exam-review-factory/scripts/ocr_images.py --image-dir outputs/<course>/materials/images --out outputs/<course>/image-notes.md
+python exam-review-factory/scripts/check_searchable_pdf_tools.py
 ```
 
-2. OCR is resumable by default. The script writes per-page cache files, refreshes `image-notes.md` after each page, and writes a manifest under the OCR cache directory. Use `--start-index`, `--end-index`, or `--limit` for long scanned books.
-3. `--workers auto` is the default. It benchmarks conservative worker counts and falls back to one worker when parallel OCR is not faster or fails. Use `--workers 1` when deterministic single-worker behavior matters.
+The checker verifies `ocrmypdf`, `tesseract`, Ghostscript, and the `chi_sim`/`eng` Tesseract language data. The default check is diagnostic-only and must not install anything. If tools are missing and the user wants guided setup, run:
+
+```bash
+python exam-review-factory/scripts/check_searchable_pdf_tools.py --offer-install
+```
+
+`--offer-install` prints the missing dependencies, asks for confirmation, then performs best-effort setup: Tesseract via `winget` on Windows, OCRmyPDF in a user-level virtual environment, and required Tesseract language data in a safe tessdata location. Ghostscript may still require manual installation from the official Ghostscript download page; if it is missing, report that as a remaining blocker and rerun the check after installation. For automation only, `--install --yes` skips the interactive confirmation. Use `--dry-run` to show the install plan without changing the machine.
+
+2. Create or reuse the searchable PDF cache:
+
+```bash
+python exam-review-factory/scripts/make_searchable_pdf.py \
+  --input <scan.pdf> \
+  --out outputs/<course>/searchable \
+  --language chi_sim+eng
+```
+
+The script writes cache files under `outputs/<course>/searchable/`:
+
+- `<safe-stem>-<hash8>.searchable.pdf`
+- `<safe-stem>-<hash8>.sidecar.txt`
+- `<safe-stem>-<hash8>.searchable-report.json`
+
+Default OCRmyPDF behavior uses `--skip-text`, `--deskew`, `--rotate-pages`, `--sidecar`, and `--output-type pdf`. The original PDF is never overwritten. If the same source PDF hash already has a searchable PDF and sidecar, the script reuses the cache unless `--force` is set.
+
+The searchable PDF is a reusable cache layer, not a final review deliverable. After installing or repairing OCR dependencies, always run a small page range first, such as `--pages 4-9`, then inspect the generated searchable PDF text layer before running broader OCR.
+
+3. Extract materials from the searchable PDF:
+
+```bash
+python exam-review-factory/scripts/extract_materials.py --input outputs/<course>/searchable/<file>.searchable.pdf --out outputs/<course>/materials
+```
+
+Use `--pages 1-20,35-40` with `make_searchable_pdf.py` when the exam scope or table of contents lets you OCR only relevant page ranges. For large scanned textbooks, prefer scope-first searchable PDF generation when the user needs fast exam materials; run whole-book OCR only when broad coverage is needed.
+
+## OCR And Image Understanding
+
+OCR is part of the material pipeline, not just a side note. Prefer the searchable PDF cache workflow for scanned PDFs when OCRmyPDF is available. Use the RapidOCR image workflow below as a fallback when OCRmyPDF is unavailable, when the user does not consent to installing external tools, when OCRmyPDF quality is poor, or when only a small set of page images needs OCR:
+
+1. Check OCR runtime:
+
+```bash
+python exam-review-factory/scripts/check_ocr.py
+```
+
+If OCR is unavailable, report the install command from the script and continue only with a confidence warning. Do not invent OCR text.
+
+2. Run bulk OCR with Markdown and JSON output:
+
+```bash
+python exam-review-factory/scripts/ocr_images.py \
+  --image-dir outputs/<course>/materials/images \
+  --out outputs/<course>/image-notes.md \
+  --json-out outputs/<course>/ocr-results.json \
+  --engine auto \
+  --skip-existing \
+  --checkpoint-every 1
+```
+
+Use `--page-filter 1,3-5,10` to OCR only selected pages when the document is large, when the manifest identifies a few missing-text pages, or when an exam scope lets you prioritize chapters. For large scanned textbooks, prefer a scope-first pass based on the table of contents, then run whole-book OCR only if the user needs broad coverage.
+
+`ocr_images.py` writes page-level progress and checkpoints after each new OCR page by default. If a long OCR job is interrupted, rerun it with `--skip-existing` to reuse completed JSON records instead of starting over.
+
+3. Merge OCR into missing-text material pages:
+
+```bash
+python exam-review-factory/scripts/merge_ocr_materials.py \
+  --materials outputs/<course>/materials/materials.md \
+  --manifest outputs/<course>/materials/manifest.json \
+  --ocr-json outputs/<course>/ocr-results.json \
+  --out outputs/<course>/materials
+```
+
+The merge script writes `materials.enriched.md` and `ocr-confidence.md`. It inserts OCR text only where the PDF text layer is missing or too thin. It does not overwrite usable embedded text.
+
 4. Treat low-confidence or suspicious OCR as uncertain. Do not use uncertain OCR as the only basis for an answer key.
 5. Use Codex visual understanding for key formula images, optical-path diagrams, structure diagrams, and OCR-low-confidence pages.
-6. Record visual explanations, suspicious OCR, and unresolved uncertainty in `image-notes.md`.
+6. Record visual explanations, suspicious OCR, and unresolved uncertainty in `image-notes.md` and `ocr-confidence.md`.
 
 Codex can read important images in context, but this skill must not assume a hidden batch `codex_ocr()` API. Bulk OCR should be handled by script; Codex vision should be used selectively for meaning.
 
@@ -95,6 +180,12 @@ Every bootstrap outline item must include:
 ## Outline Generation
 
 Create `review-outline.md` using `assets/outline-template.md`.
+
+Before generating, choose the source in this order:
+
+1. `outputs/<course>/materials/materials.enriched.md`
+2. `outputs/<course>/materials/materials.md`
+3. `image-notes.md` only as a supplement, never as the sole source for firm answer keys when OCR confidence is low.
 
 For each section, include:
 
@@ -136,10 +227,10 @@ If OCR or image interpretation was uncertain, mark the item as "needs source ver
 
 ## PDF Export
 
-Use `scripts/render_pdf.py` for printable Chinese PDF output:
+Markdown remains the editable master copy, but user-facing review deliverables should include printable PDFs by default. After creating each final Markdown deliverable, export it with `scripts/render_pdf.py`:
 
 ```bash
 python exam-review-factory/scripts/render_pdf.py --input outputs/<course>/review-outline.md --output outputs/<course>/review-outline.pdf
 ```
 
-Export only after the Markdown is acceptable. Markdown is the editable master copy.
+Do not export draft or partial Markdown. Export the final `review-outline.md`, `self-check-questions.md`, and any requested mock paper or answer key.
